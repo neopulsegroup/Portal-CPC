@@ -170,6 +170,23 @@ describe('ModuleViewerPage — quiz viewer', () => {
     });
   });
 
+  it('mostra erro e reativa o botão quando a gravação da tentativa falha', async () => {
+    setupMocks();
+    mockAddDocument.mockRejectedValueOnce(Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' }));
+    const user = userEvent.setup();
+    await renderViewer();
+
+    await user.click(screen.getByLabelText('8h'));
+    await user.click(screen.getByLabelText('16'));
+    const submit = screen.getByRole('button', { name: /Submeter respostas/i });
+    await user.click(submit);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Não foi possível submeter as respostas/);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Submeter respostas/i })).not.toBeDisabled();
+    expect(mockAddDocument).not.toHaveBeenCalledWith('user_trail_progress', expect.anything());
+  });
+
   it('reprova com nota < passing_score e NÃO marca módulo como concluído', async () => {
     setupMocks();
     const user = userEvent.setup();

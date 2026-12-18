@@ -1571,6 +1571,7 @@
         "passingScoreLabel": "Note minimale : {score}%",
         "submit": "Envoyer les réponses",
         "submitting": "Envoi en cours...",
+        "submitError": "Impossible d'envoyer vos réponses. Vérifiez votre connexion et réessayez.",
         "tryAgain": "Réessayer",
         "historyTitle": "Tentatives précédentes ({count})",
         "attemptN": "Tentative {n}",

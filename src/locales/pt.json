@@ -1571,6 +1571,7 @@
         "passingScoreLabel": "Nota mínima: {score}%",
         "submit": "Submeter respostas",
         "submitting": "A submeter...",
+        "submitError": "Não foi possível submeter as respostas. Verifique a ligação e tente novamente.",
         "tryAgain": "Tentar novamente",
         "historyTitle": "Tentativas anteriores ({count})",
         "attemptN": "Tentativa {n}",

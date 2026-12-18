@@ -108,6 +108,7 @@ export default function ModuleViewerPage() {
   // TASK-03 — estado do quiz: respostas atuais, último resultado, histórico.
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [quizSubmitting, setQuizSubmitting] = useState(false);
+  const [quizSubmitError, setQuizSubmitError] = useState(false);
   const [quizAttempts, setQuizAttempts] = useState<QuizAttemptDoc[]>([]);
   const [quizResult, setQuizResult] = useState<{ score: number; passed: boolean } | null>(null);
   const [quizOptionOrder, setQuizOptionOrder] = useState<Record<string, ShuffledQuizOptions>>({});
@@ -369,6 +370,7 @@ export default function ModuleViewerPage() {
         : DEFAULT_QUIZ_PASSING_SCORE;
 
     setQuizSubmitting(true);
+    setQuizSubmitError(false);
     try {
       const answers = questions.map((q) => {
         const displayIndex = quizAnswers[q.id];
@@ -405,6 +407,7 @@ export default function ModuleViewerPage() {
       }
     } catch (err) {
       console.error('Error submitting quiz:', err);
+      setQuizSubmitError(true);
     } finally {
       setQuizSubmitting(false);
     }
@@ -718,6 +721,11 @@ export default function ModuleViewerPage() {
                       ? t.get('curriculum.quiz.viewer.submitting')
                       : t.get('curriculum.quiz.viewer.submit')}
                   </Button>
+                  {quizSubmitError ? (
+                    <p role="alert" className="text-sm text-destructive">
+                      {t.get('curriculum.quiz.viewer.submitError')}
+                    </p>
+                  ) : null}
                 </>
               )}
 
