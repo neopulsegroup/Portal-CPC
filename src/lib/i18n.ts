@@ -25,7 +25,13 @@ export function getTranslationStringAtPath(lang: Language, path: string): string
   const keys = path.split('.');
   let current: unknown = translations[lang];
   for (const key of keys) {
-    if (current && typeof current === 'object' && !Array.isArray(current) && key in current) {
+    // Listas acedidas por índice, ex.: `contact.faqs.0.q`.
+    if (Array.isArray(current)) {
+      if (!/^\d+$/.test(key)) return undefined;
+      current = current[Number(key)];
+      continue;
+    }
+    if (current && typeof current === 'object' && key in current) {
       current = (current as Record<string, unknown>)[key];
       continue;
     }
