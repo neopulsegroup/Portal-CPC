@@ -1571,6 +1571,7 @@
         "passingScoreLabel": "Passing score: {score}%",
         "submit": "Submit answers",
         "submitting": "Submitting...",
+        "submitError": "We couldn't submit your answers. Check your connection and try again.",
         "tryAgain": "Try again",
         "historyTitle": "Previous attempts ({count})",
         "attemptN": "Attempt {n}",

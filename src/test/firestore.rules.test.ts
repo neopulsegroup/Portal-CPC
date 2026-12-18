@@ -337,3 +337,96 @@ describe("Firestore rules — job_offers (empresa)", () => {
     );
   });
 });
+
+describe("Firestore rules — quiz_attempts (quiz das trilhas)", () => {
+  let testEnv: RulesTestEnvironment;
+  const migrantId = "migrantQuiz01";
+  const otherId = "migrantQuiz02";
+  const blockedId = "migrantQuizBlocked";
+
+  const validAttempt = (userId: string, overrides: Record<string, unknown> = {}) => ({
+    user_id: userId,
+    module_id: "mod-quiz-1",
+    trail_id: "trail-1",
+    score: 88,
+    passed: true,
+    answers: Array.from({ length: 8 }, (_, i) => ({ questionId: `q${i}`, selectedIndex: 0, correct: i > 0 })),
+    created_at: "2026-12-18T06:24:33.000Z",
+    ...overrides,
+  });
+
+  beforeAll(async () => {
+    testEnv = await initializeTestEnvironment({
+      projectId: "demo-firestore-rules",
+      firestore: {
+        rules: readFileSync(rulesPath, "utf8"),
+        host: "127.0.0.1",
+        port: 8082,
+      },
+    });
+  });
+
+  afterAll(async () => {
+    await testEnv.cleanup();
+  });
+
+  afterEach(async () => {
+    await testEnv.clearFirestore();
+  });
+
+  async function seedUsers() {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await db.collection("users").doc(migrantId).set({ role: "migrant", active: true, blocked: false });
+      await db.collection("users").doc(otherId).set({ role: "migrant", active: true, blocked: false });
+      await db.collection("users").doc(blockedId).set({ role: "migrant", active: true, blocked: true });
+    });
+  }
+
+  it("permite ao migrante gravar a sua tentativa (quiz com 8 perguntas)", async () => {
+    await seedUsers();
+    const db = testEnv.authenticatedContext(migrantId).firestore();
+    await assertSucceeds(db.collection("quiz_attempts").add(validAttempt(migrantId)));
+  });
+
+  it("permite tentativas com até 50 respostas e nega acima disso", async () => {
+    await seedUsers();
+    const db = testEnv.authenticatedContext(migrantId).firestore();
+    const answers = (n: number) => Array.from({ length: n }, (_, i) => ({ questionId: `q${i}`, selectedIndex: 0, correct: true }));
+    await assertSucceeds(db.collection("quiz_attempts").add(validAttempt(migrantId, { answers: answers(50) })));
+    await assertFails(db.collection("quiz_attempts").add(validAttempt(migrantId, { answers: answers(51) })));
+  });
+
+  it("nega gravar tentativa em nome de outro utilizador", async () => {
+    await seedUsers();
+    const db = testEnv.authenticatedContext(migrantId).firestore();
+    await assertFails(db.collection("quiz_attempts").add(validAttempt(otherId)));
+  });
+
+  it("nega dados inválidos (nota fora de 0–100, campo extra, sem sessão, conta bloqueada)", async () => {
+    await seedUsers();
+    const db = testEnv.authenticatedContext(migrantId).firestore();
+    await assertFails(db.collection("quiz_attempts").add(validAttempt(migrantId, { score: 150 })));
+    await assertFails(db.collection("quiz_attempts").add(validAttempt(migrantId, { score: "88" })));
+    await assertFails(db.collection("quiz_attempts").add(validAttempt(migrantId, { is_admin: true })));
+    await assertFails(testEnv.unauthenticatedContext().firestore().collection("quiz_attempts").add(validAttempt(migrantId)));
+    await assertFails(
+      testEnv.authenticatedContext(blockedId).firestore().collection("quiz_attempts").add(validAttempt(blockedId))
+    );
+  });
+
+  it("o migrante lê só as suas tentativas e não as pode alterar", async () => {
+    await seedUsers();
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await ctx.firestore().collection("quiz_attempts").doc("att-own").set(validAttempt(migrantId));
+      await ctx.firestore().collection("quiz_attempts").doc("att-other").set(validAttempt(otherId));
+    });
+    const db = testEnv.authenticatedContext(migrantId).firestore();
+    await assertSucceeds(
+      db.collection("quiz_attempts").where("user_id", "==", migrantId).where("module_id", "==", "mod-quiz-1").get()
+    );
+    await assertFails(db.collection("quiz_attempts").doc("att-other").get());
+    await assertFails(db.collection("quiz_attempts").doc("att-own").update({ score: 100 }));
+    await assertFails(db.collection("quiz_attempts").doc("att-own").delete());
+  });
+});
